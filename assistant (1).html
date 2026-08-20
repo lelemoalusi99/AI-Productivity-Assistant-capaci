@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workbench — AI Workplace Productivity Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --charcoal:#22262E;
+    --charcoal-2:#2A2F39;
+    --panel:#2E333D;
+    --paper:#F4F2EC;
+    --ink:#20242B;
+    --mute:#8890A0;
+    --mute-dark:#5C6472;
+    --indigo:#5B67F1;
+    --indigo-soft:#8B93F7;
+    --coral:#E8734A;
+    --line:rgba(255,255,255,0.08);
+    --line-light:rgba(32,36,43,0.10);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--charcoal);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  .app{
+    display:grid;
+    grid-template-columns:280px 1fr;
+    height:100vh;
+  }
+  @media(max-width:800px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{display:none;}
+    .sidebar.open{display:flex; position:fixed; z-index:40; width:280px; height:100vh;}
+  }
+
+  /* SIDEBAR */
+  .sidebar{
+    background:var(--charcoal-2);
+    border-right:1px solid var(--line);
+    display:flex; flex-direction:column;
+    padding:26px 18px;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:6px; padding:0 6px;
+  }
+  .brand .mark{
+    width:30px; height:30px; border-radius:8px;
+    background:linear-gradient(135deg, var(--indigo), var(--indigo-soft));
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Sora',sans-serif; font-weight:800; font-size:15px; color:#fff;
+  }
+  .brand .name{font-family:'Sora',sans-serif; font-weight:700; font-size:17px; letter-spacing:-0.01em;}
+  .brand-sub{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--mute);
+    padding:0 6px; margin-bottom:30px; letter-spacing:0.02em;
+  }
+
+  .drawer-label{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--mute);
+    text-transform:uppercase; letter-spacing:0.1em;
+    padding:0 6px; margin-bottom:12px;
+  }
+  .tools{display:flex; flex-direction:column; gap:4px;}
+  .tool-btn{
+    display:flex; align-items:center; gap:12px;
+    background:transparent; border:none; border-radius:10px;
+    padding:11px 12px; cursor:pointer; text-align:left;
+    color:var(--paper); font-family:'Inter',sans-serif; font-size:14px; font-weight:500;
+    position:relative;
+    transition:background .15s ease;
+  }
+  .tool-btn:hover{background:rgba(255,255,255,0.05);}
+  .tool-btn.active{background:rgba(91,103,241,0.16);}
+  .tool-btn.active::before{
+    content:""; position:absolute; left:-18px; top:8px; bottom:8px; width:3px;
+    background:var(--indigo-soft); border-radius:2px;
+  }
+  .tool-icon{
+    width:30px; height:30px; border-radius:7px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; background:rgba(255,255,255,0.06);
+  }
+  .tool-btn.active .tool-icon{background:var(--indigo); }
+
+  .sidebar-foot{
+    margin-top:auto; padding:14px 6px 0;
+    border-top:1px solid var(--line);
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--mute);
+    line-height:1.6;
+  }
+
+  /* MAIN */
+  .main{display:flex; flex-direction:column; height:100vh; background:var(--charcoal); min-width:0;}
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 28px; border-bottom:1px solid var(--line);
+    flex-shrink:0;
+  }
+  .topbar-title{font-family:'Sora',sans-serif; font-weight:700; font-size:19px;}
+  .topbar-sub{font-family:'Inter',sans-serif; font-size:13px; color:var(--mute); margin-top:3px;}
+  .menu-toggle{
+    display:none; background:none; border:none; color:var(--paper); font-size:20px; cursor:pointer;
+  }
+  @media(max-width:800px){ .menu-toggle{display:block;} }
+
+  .clear-btn{
+    background:transparent; border:1px solid var(--line); color:var(--mute);
+    font-family:'Inter',sans-serif; font-size:12.5px; font-weight:500;
+    padding:8px 14px; border-radius:8px; cursor:pointer;
+  }
+  .clear-btn:hover{border-color:var(--mute); color:var(--paper);}
+
+  .workspace{
+    flex:1; overflow-y:auto; padding:28px;
+    display:flex; flex-direction:column; gap:16px;
+  }
+
+  .helper-text{
+    font-family:'Inter',sans-serif; font-size:14px; color:var(--mute);
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:12px; padding:16px 18px; line-height:1.6;
+  }
+  .helper-text b{color:var(--paper); font-weight:600;}
+
+  .msg{
+    max-width:760px; padding:16px 18px; border-radius:14px;
+    font-size:14.5px; line-height:1.65; white-space:pre-wrap;
+  }
+  .msg.user{
+    align-self:flex-end; background:var(--indigo); color:#fff;
+    border-bottom-right-radius:4px;
+  }
+  .msg.ai{
+    align-self:flex-start; background:var(--panel); border:1px solid var(--line);
+    color:var(--paper); border-bottom-left-radius:4px;
+  }
+  .msg.error{
+    align-self:flex-start; background:rgba(232,115,74,0.12); border:1px solid rgba(232,115,74,0.35);
+    color:#F3B79B;
+  }
+  .msg-label{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase;
+    letter-spacing:0.08em; opacity:0.6; margin-bottom:6px;
+  }
+
+  .typing{
+    align-self:flex-start; display:flex; gap:5px; padding:16px 18px;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; border-bottom-left-radius:4px;
+  }
+  .typing span{
+    width:7px; height:7px; border-radius:50%; background:var(--mute);
+    animation:blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){animation-delay:.2s;}
+  .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,80%,100%{opacity:.25;} 40%{opacity:1;}}
+
+  /* INPUT AREA */
+  .inputbar{
+    border-top:1px solid var(--line); padding:18px 28px 24px;
+    flex-shrink:0; background:var(--charcoal);
+  }
+  .input-row{
+    display:flex; gap:10px; align-items:flex-end;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:10px 10px 10px 16px;
+  }
+  .input-row textarea{
+    flex:1; background:none; border:none; outline:none; resize:none;
+    color:var(--paper); font-family:'Inter',sans-serif; font-size:14.5px; line-height:1.5;
+    max-height:140px; padding:8px 0;
+  }
+  .input-row textarea::placeholder{color:var(--mute);}
+  .send-btn{
+    background:var(--indigo); border:none; border-radius:10px;
+    width:40px; height:40px; flex-shrink:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:16px;
+    transition:background .15s ease;
+  }
+  .send-btn:hover{background:var(--indigo-soft);}
+  .send-btn:disabled{background:var(--mute-dark); cursor:not-allowed;}
+  .input-hint{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--mute);
+    margin-top:8px; padding-left:4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="mark">W</div>
+      <div class="name">Workbench</div>
+    </div>
+    <div class="brand-sub">AI Workplace Productivity Assistant</div>
+
+    <div class="drawer-label">Tools</div>
+    <div class="tools" id="toolList"></div>
+
+    <div class="sidebar-foot">Built by Lesedi Moalusi<br>AI Skills Acceleration Programme</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <button class="menu-toggle" id="menuToggle">☰</button>
+        <div>
+          <div class="topbar-title" id="topTitle">Email Generator</div>
+          <div class="topbar-sub" id="topSub">Draft a professional email from a quick description.</div>
+        </div>
+      </div>
+      <button class="clear-btn" id="clearBtn">Clear</button>
+    </div>
+
+    <div class="workspace" id="workspace"></div>
+
+    <div class="inputbar">
+      <div class="input-row">
+        <textarea id="inputBox" rows="1" placeholder="Describe the email you need..."></textarea>
+        <button class="send-btn" id="sendBtn">➤</button>
+      </div>
+      <div class="input-hint" id="inputHint">Press Enter to send · Shift+Enter for a new line</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const TOOLS = {
+  email: {
+    icon: "✉️",
+    label: "Email Generator",
+    sub: "Draft a professional email from a quick description.",
+    placeholder: "e.g. Ask my manager for Friday off for a family event",
+    helper: "Describe who the email is for and what you need to say — I'll write a full, professional draft you can copy and send.",
+    system: "You are a workplace email-writing assistant. Given a short description of what the user needs to communicate, write a complete, professional, ready-to-send email including a subject line, greeting, body, and sign-off. Keep tone appropriate to a workplace context. Do not add commentary outside the email itself unless asked."
+  },
+  meeting: {
+    icon: "📝",
+    label: "Meeting Summarizer",
+    sub: "Paste notes or a transcript to get a clear summary.",
+    placeholder: "Paste your meeting notes or transcript here...",
+    helper: "Paste in rough meeting notes or a transcript. I'll return a clean summary with key discussion points, decisions made, and action items.",
+    system: "You are a meeting summarization assistant. Given raw meeting notes or a transcript, produce a clear structured summary with three sections: Key Discussion Points, Decisions Made, and Action Items (with owner if mentioned). Use concise bullet points. If information for a section is missing, say 'None noted' for that section."
+  },
+  tasks: {
+    icon: "✅",
+    label: "Task Planner",
+    sub: "Turn a goal into a clear, ordered action plan.",
+    placeholder: "e.g. Prepare for next week's quarterly review",
+    helper: "Tell me a goal or project. I'll break it into a clear, ordered list of practical steps you can start on.",
+    system: "You are a task planning assistant. Given a goal or project description, break it into a clear, numbered, practical action plan. Keep each step specific and actionable. Group into logical stages if the goal is complex. Keep it realistic and workplace-appropriate."
+  },
+  research: {
+    icon: "🔎",
+    label: "Research Assistant",
+    sub: "Ask a question to get a clear, structured explainer.",
+    placeholder: "e.g. What should I know before negotiating a salary?",
+    helper: "Ask a research question — I'll give you a clear, well-structured explanation. Note: I answer from general knowledge, not live web search, so double-check anything time-sensitive.",
+    system: "You are a workplace research assistant. Given a question, provide a clear, well-organized, factual explanation using short paragraphs or bullet points as appropriate. Be balanced and note where a topic is debated or where the user should verify with a current source, since you do not have live web access."
+  },
+  chat: {
+    icon: "💬",
+    label: "Chat Assistant",
+    sub: "General-purpose workplace chatbot.",
+    placeholder: "Ask me anything...",
+    helper: "General chat — ask me anything work-related, or just have a conversation to test the assistant.",
+    system: "You are a helpful, friendly workplace assistant chatbot. Answer clearly and conversationally, keeping responses focused and useful for a workplace context."
+  }
+};
+
+let currentTool = "email";
+let histories = { email: [], meeting: [], tasks: [], research: [], chat: [] };
+
+const toolList = document.getElementById("toolList");
+const workspace = document.getElementById("workspace");
+const topTitle = document.getElementById("topTitle");
+const topSub = document.getElementById("topSub");
+const inputBox = document.getElementById("inputBox");
+const inputHint = document.getElementById("inputHint");
+const sendBtn = document.getElementById("sendBtn");
+const sidebar = document.getElementById("sidebar");
+
+function buildSidebar(){
+  toolList.innerHTML = "";
+  Object.keys(TOOLS).forEach(key => {
+    const t = TOOLS[key];
+    const btn = document.createElement("button");
+    btn.className = "tool-btn" + (key === currentTool ? " active" : "");
+    btn.innerHTML = `<span class="tool-icon">${t.icon}</span> ${t.label}`;
+    btn.onclick = () => selectTool(key);
+    toolList.appendChild(btn);
+  });
+}
+
+function selectTool(key){
+  currentTool = key;
+  const t = TOOLS[key];
+  topTitle.textContent = t.label;
+  topSub.textContent = t.sub;
+  inputBox.placeholder = t.placeholder;
+  buildSidebar();
+  renderHistory();
+  sidebar.classList.remove("open");
+}
+
+function renderHistory(){
+  workspace.innerHTML = "";
+  const hist = histories[currentTool];
+  if(hist.length === 0){
+    const helper = document.createElement("div");
+    helper.className = "helper-text";
+    helper.innerHTML = TOOLS[currentTool].helper;
+    workspace.appendChild(helper);
+    return;
+  }
+  hist.forEach(m => appendMessage(m.role, m.content, false));
+  workspace.scrollTop = workspace.scrollHeight;
+}
+
+function appendMessage(role, content, scroll = true){
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  const label = document.createElement("div");
+  label.className = "msg-label";
+  label.textContent = role === "user" ? "You" : (role === "error" ? "Error" : "Workbench");
+  div.appendChild(label);
+  const body = document.createElement("div");
+  body.textContent = content;
+  div.appendChild(body);
+  workspace.appendChild(div);
+  if(scroll) workspace.scrollTop = workspace.scrollHeight;
+  return div;
+}
+
+function showTyping(){
+  const div = document.createElement("div");
+  div.className = "typing";
+  div.id = "typingIndicator";
+  div.innerHTML = "<span></span><span></span><span></span>";
+  workspace.appendChild(div);
+  workspace.scrollTop = workspace.scrollHeight;
+}
+function hideTyping(){
+  const el = document.getElementById("typingIndicator");
+  if(el) el.remove();
+}
+
+async function sendMessage(){
+  const text = inputBox.value.trim();
+  if(!text) return;
+
+  if(histories[currentTool].length === 0){
+    workspace.innerHTML = "";
+  }
+
+  histories[currentTool].push({role:"user", content:text});
+  appendMessage("user", text);
+  inputBox.value = "";
+  inputBox.style.height = "auto";
+  sendBtn.disabled = true;
+  showTyping();
+
+  try{
+    const tool = TOOLS[currentTool];
+    const apiMessages = histories[currentTool].map(m => ({
+      role: m.role === "error" ? "assistant" : m.role,
+      content: m.content
+    })).filter(m => m.role === "user" || m.role === "assistant");
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: tool.system,
+        messages: apiMessages
+      })
+    });
+
+    const data = await response.json();
+    hideTyping();
+
+    if(data.error){
+      const errMsg = "Something went wrong: " + (data.error.message || "unknown error");
+      histories[currentTool].push({role:"error", content: errMsg});
+      appendMessage("error", errMsg);
+    } else {
+      const textBlocks = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
+      const reply = textBlocks || "(No response received.)";
+      histories[currentTool].push({role:"assistant", content: reply});
+      appendMessage("ai", reply);
+    }
+  } catch(err){
+    hideTyping();
+    const errMsg = "Connection error — please try again.";
+    histories[currentTool].push({role:"error", content: errMsg});
+    appendMessage("error", errMsg);
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+
+sendBtn.addEventListener("click", sendMessage);
+inputBox.addEventListener("keydown", (e) => {
+  if(e.key === "Enter" && !e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+});
+inputBox.addEventListener("input", () => {
+  inputBox.style.height = "auto";
+  inputBox.style.height = Math.min(inputBox.scrollHeight, 140) + "px";
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  histories[currentTool] = [];
+  renderHistory();
+});
+document.getElementById("menuToggle").addEventListener("click", () => {
+  sidebar.classList.toggle("open");
+});
+
+buildSidebar();
+renderHistory();
+</script>
+
+</body>
+</html>
